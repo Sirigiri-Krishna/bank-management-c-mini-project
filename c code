@@ -1,0 +1,455 @@
+/*
+   BANK MANAGEMENT SYSTEM (C Mini Project)
+
+   Concepts used:
+   - arrays (1D and 2D), strings (strcmp, strcpy, strlen)
+   - functions (with and without parameters, with return values)
+   - if, else if, else, nested if, switch
+   - for, while, do-while
+*/
+
+#include <stdio.h>
+#include <string.h>
+
+#define MAX_USERS 20
+#define MAX_HISTORY 100
+
+/* ---------- Data stored in arrays ---------- */
+
+char username[MAX_USERS][20];
+char password[MAX_USERS][20];
+int balance[MAX_USERS];
+int userCount = 0;
+
+/* transaction history: one row per transaction */
+char histUser[MAX_HISTORY][20];
+char histType[MAX_HISTORY][15];
+int histAmount[MAX_HISTORY];
+int histCount = 0;
+
+int minWithdraw = 0;   /* set by the admin */
+
+/* ---------- Function declarations ---------- */
+
+void clearLine(void);
+int readNumber(char prompt[], int min, int max);
+int findUser(char name[]);
+void addHistory(char name[], char type[], int amount);
+
+void createAccount(void);
+int login(void);
+void deposit(int i);
+void withdraw(int i);
+void showBalance(int i);
+void showHistory(int i);
+void userMenu(int i);
+
+int adminLogin(void);
+void viewUsers(void);
+void addMoney(void);
+void removeUser(void);
+void setMinWithdraw(void);
+void adminMenu(void);
+
+/* ---------- main ---------- */
+
+int main(void)
+{
+    int choice, i;
+
+    do
+    {
+        printf("\n==========================================\n");
+        printf("           BANK MANAGEMENT SYSTEM\n");
+        printf("==========================================\n");
+        printf("1. Create Account\n");
+        printf("2. Login\n");
+        printf("3. Admin Login\n");
+        printf("0. Exit\n");
+
+        choice = readNumber("Enter your choice: ", 0, 3);
+
+        switch (choice)
+        {
+            case 1:
+                createAccount();
+                break;
+            case 2:
+                i = login();
+                if (i != -1)
+                    userMenu(i);
+                break;
+            case 3:
+                if (adminLogin() == 1)
+                    adminMenu();
+                break;
+            case 0:
+                printf("\nThank you for using our bank!\n");
+                break;
+        }
+    } while (choice != 0);
+
+    return 0;
+}
+
+/* ---------- Helper functions ---------- */
+
+/* throws away anything left on the input line */
+void clearLine(void)
+{
+    int c;
+    while ((c = getchar()) != '\n' && c != EOF)
+        ;
+}
+
+/* asks until the user types a number between min and max */
+int readNumber(char prompt[], int min, int max)
+{
+    int n, ok, valid;
+
+    do
+    {
+        valid = 1;
+        printf("%s", prompt);
+        ok = scanf("%d", &n);
+        clearLine();
+
+        if (ok != 1)
+        {
+            printf("Please type a number.\n");
+            valid = 0;
+        }
+        else if (n < min || n > max)
+        {
+            printf("Number must be between %d and %d.\n", min, max);
+            valid = 0;
+        }
+    } while (valid == 0);
+
+    return n;
+}
+
+/* returns the position of the user in the arrays, or -1 if not found */
+int findUser(char name[])
+{
+    int i;
+
+    for (i = 0; i < userCount; i++)
+    {
+        if (strcmp(username[i], name) == 0)
+            return i;
+    }
+    return -1;
+}
+
+void addHistory(char name[], char type[], int amount)
+{
+    if (histCount < MAX_HISTORY)
+    {
+        strcpy(histUser[histCount], name);
+        strcpy(histType[histCount], type);
+        histAmount[histCount] = amount;
+        histCount++;
+    }
+    else
+    {
+        printf("(History is full, this transaction was not recorded.)\n");
+    }
+}
+
+/* ---------- User features ---------- */
+
+void createAccount(void)
+{
+    char name[20], pass[20];
+
+    printf("\n--- Create New Account ---\n");
+
+    if (userCount >= MAX_USERS)
+    {
+        printf("Sorry, the bank cannot take more accounts.\n");
+        return;
+    }
+
+    printf("Enter username (no spaces): ");
+    scanf("%19s", name);
+    clearLine();
+
+    if (findUser(name) != -1)
+    {
+        printf("That username is already taken.\n");
+        return;
+    }
+
+    printf("Enter password (at least 4 characters): ");
+    scanf("%19s", pass);
+    clearLine();
+
+    if (strlen(pass) < 4)
+    {
+        printf("Password is too short. Account not created.\n");
+    }
+    else
+    {
+        strcpy(username[userCount], name);
+        strcpy(password[userCount], pass);
+        balance[userCount] = 0;
+        userCount++;
+        printf("Account created! Please login.\n");
+    }
+}
+
+/* returns the user's position, or -1 after 3 wrong attempts */
+int login(void)
+{
+    char name[20], pass[20];
+    int attempts = 0;
+    int i;
+
+    printf("\n--- Login ---\n");
+
+    while (attempts < 3)
+    {
+        printf("Username: ");
+        scanf("%19s", name);
+        clearLine();
+        printf("Password: ");
+        scanf("%19s", pass);
+        clearLine();
+
+        i = findUser(name);
+
+        if (i != -1)
+        {
+            if (strcmp(password[i], pass) == 0)
+            {
+                printf("\nLogin successful! Welcome, %s.\n", username[i]);
+                return i;
+            }
+        }
+
+        attempts++;
+        printf("Wrong username or password. Attempts left: %d\n", 3 - attempts);
+    }
+
+    printf("Too many wrong attempts.\n");
+    return -1;
+}
+
+void deposit(int i)
+{
+    int amount = readNumber("Enter amount to deposit: Rs ", 1, 100000);
+
+    balance[i] = balance[i] + amount;
+    addHistory(username[i], "DEPOSIT", amount);
+
+    printf("Deposit successful. New balance: Rs %d\n", balance[i]);
+}
+
+void withdraw(int i)
+{
+    int amount = readNumber("Enter amount to withdraw: Rs ", 1, 100000);
+
+    if (amount < minWithdraw)
+    {
+        printf("Minimum withdrawal is Rs %d.\n", minWithdraw);
+    }
+    else
+    {
+        if (amount > balance[i])
+        {
+            printf("Not enough balance. You have Rs %d.\n", balance[i]);
+        }
+        else
+        {
+            balance[i] = balance[i] - amount;
+            addHistory(username[i], "WITHDRAW", amount);
+            printf("Withdrawal successful. Remaining balance: Rs %d\n", balance[i]);
+        }
+    }
+}
+
+void showBalance(int i)
+{
+    printf("\nYour balance is Rs %d\n", balance[i]);
+}
+
+void showHistory(int i)
+{
+    int k, found = 0;
+
+    printf("\n------ TRANSACTION HISTORY (%s) ------\n", username[i]);
+    printf("%-4s %-12s %s\n", "No.", "TYPE", "AMOUNT");
+
+    for (k = 0; k < histCount; k++)
+    {
+        if (strcmp(histUser[k], username[i]) == 0)
+        {
+            found++;
+            printf("%-4d %-12s Rs %d\n", found, histType[k], histAmount[k]);
+        }
+    }
+
+    if (found == 0)
+        printf("No transactions yet.\n");
+}
+
+void userMenu(int i)
+{
+    int option;
+
+    do
+    {
+        printf("\n------------ Welcome, %s ------------\n", username[i]);
+        printf("1. Deposit Money\n");
+        printf("2. Withdraw Money\n");
+        printf("3. Check Balance\n");
+        printf("4. Transaction History\n");
+        printf("5. Logout\n");
+
+        option = readNumber("Enter your choice: ", 1, 5);
+
+        switch (option)
+        {
+            case 1: deposit(i);      break;
+            case 2: withdraw(i);     break;
+            case 3: showBalance(i);  break;
+            case 4: showHistory(i);  break;
+            case 5: printf("\nLogged out. Thank you!\n"); break;
+        }
+    } while (option != 5);
+}
+
+/* ---------- Admin features ---------- */
+
+/* returns 1 if the admin details are correct, otherwise 0 */
+int adminLogin(void)
+{
+    char name[20], pass[20];
+
+    printf("\n--- Admin Login ---\n");
+    printf("Admin username: ");
+    scanf("%19s", name);
+    clearLine();
+    printf("Admin password: ");
+    scanf("%19s", pass);
+    clearLine();
+
+    if (strcmp(name, "admin") == 0 && strcmp(pass, "admin12") == 0)
+    {
+        printf("\nAdmin login successful.\n");
+        return 1;
+    }
+
+    printf("Wrong admin details.\n");
+    return 0;
+}
+
+void viewUsers(void)
+{
+    int i;
+
+    if (userCount == 0)
+    {
+        printf("\nNo users yet.\n");
+        return;
+    }
+
+    printf("\n%-4s %-20s %s\n", "ID", "USERNAME", "BALANCE");
+    printf("-----------------------------------\n");
+
+    for (i = 0; i < userCount; i++)
+        printf("%-4d %-20s Rs %d\n", i + 1, username[i], balance[i]);
+}
+
+void addMoney(void)
+{
+    char name[20];
+    int i, amount;
+
+    printf("Enter username: ");
+    scanf("%19s", name);
+    clearLine();
+
+    i = findUser(name);
+
+    if (i == -1)
+    {
+        printf("User not found.\n");
+    }
+    else
+    {
+        amount = readNumber("Enter amount to add: Rs ", 1, 100000);
+        balance[i] = balance[i] + amount;
+        addHistory(username[i], "ADMIN ADD", amount);
+        printf("Done. %s now has Rs %d\n", username[i], balance[i]);
+    }
+}
+
+void removeUser(void)
+{
+    char name[20];
+    int i, k;
+
+    printf("Enter username to delete: ");
+    scanf("%19s", name);
+    clearLine();
+
+    i = findUser(name);
+
+    if (i == -1)
+    {
+        printf("User not found.\n");
+        return;
+    }
+
+    /* erase this user's old history so a new user with the same name starts fresh */
+    for (k = 0; k < histCount; k++)
+    {
+        if (strcmp(histUser[k], name) == 0)
+            strcpy(histUser[k], "");
+    }
+
+    /* shift every user after position i one place to the left */
+    for (k = i; k < userCount - 1; k++)
+    {
+        strcpy(username[k], username[k + 1]);
+        strcpy(password[k], password[k + 1]);
+        balance[k] = balance[k + 1];
+    }
+    userCount--;
+
+    printf("User %s deleted.\n", name);
+}
+
+void setMinWithdraw(void)
+{
+    minWithdraw = readNumber("Enter minimum withdrawal amount: Rs ", 0, 100000);
+    printf("Minimum withdrawal is now Rs %d\n", minWithdraw);
+}
+
+void adminMenu(void)
+{
+    int option;
+
+    do
+    {
+        printf("\n------------ ADMIN MENU ------------\n");
+        printf("1. View all users\n");
+        printf("2. Add money to a user\n");
+        printf("3. Delete a user\n");
+        printf("4. Set minimum withdrawal\n");
+        printf("5. Logout\n");
+
+        option = readNumber("Enter your choice: ", 1, 5);
+
+        switch (option)
+        {
+            case 1: viewUsers();        break;
+            case 2: addMoney();         break;
+            case 3: removeUser();       break;
+            case 4: setMinWithdraw();   break;
+            case 5: printf("\nAdmin logged out.\n"); break;
+        }
+    } while (option != 5);
+}
